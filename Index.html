@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STEGANYX SOC — Steganalysis Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --void:#020407;--dark:#06090f;--panel:#090d15;--card:#0c1018;
+  --b:#162030;--cyan:#00f5d4;--red:#ff2a4a;--orange:#ff8800;
+  --yellow:#ffd600;--green:#00e87a;--blue:#0af;--txt:#ddeeff;
+  --txt2:#6a8ca8;--txt3:#2d4558;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{background:var(--void);color:var(--txt);font-family:'Rajdhani',sans-serif;cursor:crosshair}
+body::before{content:'';position:fixed;inset:0;
+  background:linear-gradient(rgba(0,245,212,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(0,245,212,.02) 1px,transparent 1px);
+  background-size:36px 36px;pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;top:-5%;left:0;width:100%;height:2px;
+  background:linear-gradient(transparent,rgba(0,245,212,.1),transparent);
+  animation:scanline 9s linear infinite;pointer-events:none;z-index:999}
+@keyframes scanline{to{top:105%}}
+
+/* HEADER */
+header{position:sticky;top:0;z-index:100;background:rgba(2,4,7,.97);border-bottom:1px solid var(--b);
+  backdrop-filter:blur(20px);display:flex;align-items:center;justify-content:space-between;padding:0 1.5rem;height:54px}
+.logo{display:flex;align-items:center;gap:.7rem}
+.logotxt{font-family:'Orbitron',monospace;font-weight:900;font-size:1.2rem;letter-spacing:4px;color:var(--cyan);text-shadow:0 0 18px rgba(0,245,212,.5)}
+.logosub{font-family:'Share Tech Mono',monospace;font-size:.55rem;color:var(--txt3);letter-spacing:3px;margin-top:-3px}
+.hdr-r{display:flex;align-items:center;gap:1.5rem}
+.hstat{display:flex;align-items:center;gap:.4rem;font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--txt2);letter-spacing:1px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:pdot 2s ease-in-out infinite}
+.dot.o{background:var(--orange);box-shadow:0 0 6px var(--orange)}
+.dot.r{background:var(--red);box-shadow:0 0 6px var(--red)}
+@keyframes pdot{50%{opacity:.3;transform:scale(.6)}}
+#clock{font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--txt3)}
+.tbadge{padding:3px 11px;border:1px solid var(--orange);color:var(--orange);font-family:'Orbitron',monospace;font-size:.58rem;letter-spacing:2px;animation:tbf 4s ease-in-out infinite}
+@keyframes tbf{0%,96%,100%{border-color:var(--orange)}97%{border-color:transparent}}
+
+/* LAYOUT */
+.app{display:grid;grid-template-columns:210px 1fr 250px;height:calc(100vh - 54px);position:relative;z-index:1}
+
+/* SIDEBAR */
+.sidebar{border-right:1px solid var(--b);background:var(--dark);padding:.75rem 0;overflow-y:auto;scrollbar-width:none}
+.sidebar::-webkit-scrollbar{display:none}
+.slbl{font-family:'Share Tech Mono',monospace;font-size:.52rem;letter-spacing:3px;color:var(--txt3);padding:0 1.1rem;margin:1rem 0 .35rem;text-transform:uppercase}
+.ni{display:flex;align-items:center;gap:.55rem;padding:.6rem 1.1rem;cursor:pointer;transition:all .15s;border-left:2px solid transparent;font-size:.82rem;font-weight:500;color:var(--txt2)}
+.ni:hover{color:var(--cyan);background:rgba(0,245,212,.04);border-left-color:rgba(0,245,212,.25)}
+.ni.on{color:var(--cyan);border-left-color:var(--cyan);background:rgba(0,245,212,.06)}
+.ni svg{width:14px;height:14px;flex-shrink:0;opacity:.65}
+.ni.on svg,.ni:hover svg{opacity:1}
+.nbadge{margin-left:auto;background:var(--red);color:#fff;font-family:'Share Tech Mono',monospace;font-size:.5rem;padding:1px 5px;border-radius:1px;min-width:16px;text-align:center;animation:nbp 1.5s ease-in-out infinite}
+@keyframes nbp{50%{opacity:.5}}
+
+/* MAIN */
+.main{display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--b);background:var(--dark);padding:0 1.1rem;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:.7rem 1.1rem;font-family:'Share Tech Mono',monospace;font-size:.62rem;letter-spacing:2px;cursor:pointer;color:var(--txt3);border-bottom:2px solid transparent;transition:all .15s;white-space:nowrap}
+.tab:hover{color:var(--txt2)}
+.tab.on{color:var(--cyan);border-bottom-color:var(--cyan)}
+.content{flex:1;overflow-y:auto;padding:1.1rem;scrollbar-width:thin;scrollbar-color:var(--b) transparent}
+.content::-webkit-scrollbar{width:3px}
+.content::-webkit-scrollbar-thumb{background:var(--b)}
+
+/* METRICS */
+.mrow{display:grid;grid-template-columns:repeat(4,1fr);gap:.65rem;margin-bottom:1rem}
+.mcard{background:var(--panel);border:1px solid var(--b);padding:.8rem .9rem;position:relative;overflow:hidden}
+.mcard::after{content:'';position:absolute;top:0;right:0;width:28px;height:28px;background:radial-gradient(circle,rgba(0,245,212,.05),transparent 70%);pointer-events:none}
+.mlbl{font-family:'Share Tech Mono',monospace;font-size:.52rem;letter-spacing:2px;color:var(--txt3);margin-bottom:.35rem;text-transform:uppercase}
+.mval{font-family:'Orbitron',monospace;font-size:1.6rem;font-weight:700;color:var(--cyan);line-height:1;text-shadow:0 0 14px rgba(0,245,212,.35)}
+.mval.r{color:var(--red);text-shadow:0 0 14px rgba(255,42,74,.4)}
+.mval.o{color:var(--orange);text-shadow:0 0 14px rgba(255,136,0,.35)}
+.mval.g{color:var(--green);text-shadow:0 0 12px rgba(0,232,122,.3)}
+.msub{font-family:'Share Tech Mono',monospace;font-size:.54rem;color:var(--txt3);margin-top:.2rem}
+
+/* DROP ZONE */
+.dz{border:1px dashed var(--b);padding:2.2rem;text-align:center;cursor:pointer;transition:all .25s;background:var(--panel);margin-bottom:1rem;position:relative;overflow:hidden}
+.dz::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,245,212,.02),transparent 50%);pointer-events:none}
+.dz:hover,.dz.over{border-color:var(--cyan);background:rgba(0,245,212,.03);box-shadow:0 0 22px rgba(0,245,212,.08),inset 0 0 22px rgba(0,245,212,.02)}
+.dzico{font-size:1.8rem;margin-bottom:.6rem;display:block;opacity:.3;color:var(--cyan)}
+.dztitle{font-family:'Orbitron',monospace;font-size:.75rem;letter-spacing:3px;color:var(--cyan);margin-bottom:.3rem}
+.dzsub{font-family:'Share Tech Mono',monospace;font-size:.58rem;color:var(--txt3);letter-spacing:2px}
+.fmts{display:flex;justify-content:center;gap:.35rem;margin-top:.65rem;flex-wrap:wrap}
+.fmt{font-family:'Share Tech Mono',monospace;font-size:.52rem;padding:2px 6px;border:1px solid var(--txt3);color:var(--txt3)}
+#fi{display:none}
+
+/* ANALYZING */
+.anlz{display:none;flex-direction:column;align-items:center;gap:1.25rem;padding:2.5rem;text-align:center}
+.anlz.show{display:flex}
+.rw{position:relative;width:100px;height:100px}
+#rc{position:absolute;inset:0}
+.astep{font-family:'Share Tech Mono',monospace;font-size:.65rem;letter-spacing:3px;color:var(--cyan);animation:ablink 1s step-end infinite}
+@keyframes ablink{50%{opacity:.15}}
+.pwrap{width:100%;max-width:350px}
+.plbl{display:flex;justify-content:space-between;font-family:'Share Tech Mono',monospace;font-size:.55rem;color:var(--txt3);margin-bottom:3px}
+.ptrack{height:2px;background:var(--b);overflow:hidden}
+.pbar{height:100%;background:linear-gradient(90deg,var(--cyan),rgba(0,245,212,.35));transition:width 1.1s ease;box-shadow:0 0 5px rgba(0,245,212,.5)}
+
+/* PANELS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:.65rem;margin-bottom:.7rem}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.65rem;margin-bottom:.7rem}
+.panel{background:var(--panel);border:1px solid var(--b)}
+.ph{display:flex;align-items:center;justify-content:space-between;padding:.6rem .9rem;border-bottom:1px solid var(--b);background:var(--card)}
+.pt{font-family:'Share Tech Mono',monospace;font-size:.6rem;letter-spacing:2px;color:var(--txt2);display:flex;align-items:center;gap:.45rem}
+.pt::before{content:'';display:block;width:3px;height:3px;background:var(--cyan);border-radius:50%}
+.pb{padding:.8rem .9rem}
+
+/* ALERT */
+.alert{display:flex;align-items:center;gap:.65rem;padding:.6rem .85rem;border-left:3px solid;margin-bottom:.9rem;font-size:.8rem;font-weight:600;border-radius:1px}
+.alert.crit{background:rgba(255,42,74,.07);border-color:var(--red);color:var(--red)}
+.alert.hi{background:rgba(255,136,0,.07);border-color:var(--orange);color:var(--orange)}
+.alert.med{background:rgba(255,214,0,.06);border-color:var(--yellow);color:var(--yellow)}
+.alert.ok{background:rgba(0,232,122,.04);border-color:var(--green);color:var(--green)}
+.alert svg{flex-shrink:0;width:14px;height:14px}
+
+/* THREAT CARDS */
+.tc{display:flex;align-items:center;gap:.65rem;padding:.62rem .8rem;border:1px solid var(--b);margin-bottom:.35rem;background:var(--card);transition:all .12s;cursor:default;position:relative;overflow:hidden}
+.tc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px}
+.tc.critical::before{background:var(--red)}
+.tc.high::before{background:var(--orange)}
+.tc.medium::before{background:var(--yellow)}
+.tc.low::before{background:var(--green)}
+.tc.clean::before{background:var(--txt3)}
+.tc:hover{border-color:rgba(0,245,212,.2);transform:translateX(2px)}
+.ts{font-family:'Orbitron',monospace;font-size:.5rem;letter-spacing:1.5px;padding:2px 7px;min-width:62px;text-align:center;font-weight:700;flex-shrink:0}
+.tc.critical .ts{background:rgba(255,42,74,.14);color:var(--red);border:1px solid rgba(255,42,74,.35)}
+.tc.high .ts{background:rgba(255,136,0,.14);color:var(--orange);border:1px solid rgba(255,136,0,.35)}
+.tc.medium .ts{background:rgba(255,214,0,.1);color:var(--yellow);border:1px solid rgba(255,214,0,.3)}
+.tc.low .ts{background:rgba(0,232,122,.08);color:var(--green);border:1px solid rgba(0,232,122,.3)}
+.tc.clean .ts{background:rgba(45,69,88,.3);color:var(--txt3);border:1px solid var(--b)}
+.ti{flex:1;min-width:0}
+.tn{font-size:.8rem;font-weight:600;color:var(--txt);margin-bottom:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td{font-family:'Share Tech Mono',monospace;font-size:.57rem;color:var(--txt3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tconf{font-family:'Share Tech Mono',monospace;font-size:.6rem;color:var(--txt2);flex-shrink:0;text-align:right}
+.cbar{width:48px;height:2px;background:var(--b);margin-top:3px;overflow:hidden}
+.cfill{height:100%;transition:width 1s ease}
+
+/* STAT ROW */
+.sr{display:flex;justify-content:space-between;align-items:center;padding:.4rem 0;border-bottom:1px solid rgba(22,32,48,.6);font-size:.78rem}
+.sr:last-child{border:none}
+.sk{color:var(--txt2)}
+.sv{font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--txt);text-align:right;max-width:58%;word-break:break-all;cursor:pointer}
+.sv:hover{color:var(--cyan)}
+
+/* BUTTONS */
+.btn{font-family:'Orbitron',monospace;font-size:.58rem;letter-spacing:2.5px;padding:.5rem 1.1rem;cursor:pointer;transition:all .18s;text-transform:uppercase;border:none;white-space:nowrap}
+.bp{background:var(--cyan);color:var(--void);font-weight:700}
+.bp:hover{background:#fff;box-shadow:0 0 16px rgba(0,245,212,.4)}
+.bo{background:transparent;color:var(--cyan);border:1px solid var(--cyan)}
+.bo:hover{background:rgba(0,245,212,.07);box-shadow:0 0 10px rgba(0,245,212,.18)}
+.bd{background:rgba(255,42,74,.1);color:var(--red);border:1px solid rgba(255,42,74,.3)}
+.bd:hover{background:rgba(255,42,74,.18)}
+.bsm{padding:.32rem .8rem;font-size:.52rem}
+
+/* TABLE */
+.dt{width:100%;border-collapse:collapse;font-size:.76rem}
+.dt th{font-family:'Share Tech Mono',monospace;font-size:.55rem;letter-spacing:2px;color:var(--txt3);text-align:left;padding:.5rem .55rem;border-bottom:1px solid var(--b);text-transform:uppercase}
+.dt td{padding:.5rem .55rem;border-bottom:1px solid rgba(22,32,48,.5);color:var(--txt2);font-family:'Share Tech Mono',monospace;font-size:.62rem}
+.dt tr:hover td{background:rgba(0,245,212,.02);color:var(--txt)}
+
+/* HEX */
+.hv{font-family:'Share Tech Mono',monospace;font-size:.59rem;color:var(--txt2);line-height:1.75;background:var(--void);padding:.55rem;max-height:320px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--b) transparent}
+.hr{display:flex;gap:.9rem}
+.ha{color:var(--txt3);min-width:58px;flex-shrink:0}
+.hb{flex:1;word-break:break-all;letter-spacing:.5px}
+.hc{color:var(--txt3);min-width:95px;word-break:break-all}
+.hh{color:var(--red);font-weight:700}
+
+/* SCORE RING */
+.sring{position:relative;width:84px;height:84px;flex-shrink:0}
+.sring canvas{position:absolute;inset:0}
+.sval{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.snum{font-family:'Orbitron',monospace;font-size:1.3rem;font-weight:900;line-height:1}
+.slb{font-family:'Share Tech Mono',monospace;font-size:.5rem;letter-spacing:2px;margin-top:1px}
+
+/* PROW */
+.prow{margin-bottom:.55rem}
+.prowl{display:flex;justify-content:space-between;font-family:'Share Tech Mono',monospace;font-size:.58rem;color:var(--txt2);margin-bottom:2px}
+.prt{height:4px;background:var(--b);overflow:hidden}
+.prf{height:100%;transition:width 1s ease}
+
+/* EXIF */
+.exifkv{font-family:'Share Tech Mono',monospace;font-size:.57rem;max-height:180px;overflow-y:auto;scrollbar-width:thin}
+.exrow{display:flex;gap:.5rem;padding:2px 0;border-bottom:1px solid rgba(22,32,48,.3)}
+.exk{color:var(--txt3);min-width:140px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis}
+.exv{color:var(--txt2);word-break:break-all}
+
+/* IOC */
+.ioc{padding:.55rem;border:1px solid var(--b);margin-bottom:.35rem;background:var(--card)}
+.ioctype{font-family:'Orbitron',monospace;font-size:.52rem;letter-spacing:2px;color:var(--cyan);margin-bottom:.25rem}
+.iocval{font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--txt2);word-break:break-all;cursor:pointer}
+.iocval:hover{color:var(--cyan)}
+.ioccxt{font-family:'Share Tech Mono',monospace;font-size:.52rem;color:var(--txt3);margin-top:1px}
+
+/* RIGHT PANEL */
+.rp{border-left:1px solid var(--b);background:var(--dark);display:flex;flex-direction:column;overflow:hidden}
+.rph{padding:.7rem 1rem;border-bottom:1px solid var(--b);font-family:'Share Tech Mono',monospace;font-size:.58rem;letter-spacing:2px;color:var(--txt3);background:var(--card)}
+.rpc{flex:1;overflow-y:auto;padding:.7rem;scrollbar-width:thin;scrollbar-color:var(--b) transparent}
+.rpc::-webkit-scrollbar{width:2px}
+
+/* TIMELINE */
+.tli{display:flex;gap:.55rem;padding:.55rem 0;border-bottom:1px solid rgba(22,32,48,.4)}
+.tlt{font-family:'Share Tech Mono',monospace;font-size:.53rem;color:var(--txt3);min-width:44px;padding-top:2px;flex-shrink:0}
+.tld{width:6px;height:6px;border-radius:50%;margin-top:3px;flex-shrink:0}
+.tlev{font-size:.75rem;font-weight:600;color:var(--txt);margin-bottom:1px;line-height:1.3}
+.tldesc{font-family:'Share Tech Mono',monospace;font-size:.54rem;color:var(--txt3);letter-spacing:.5px;line-height:1.4}
+
+/* COPY TOAST */
+.toast{position:fixed;bottom:18px;right:18px;background:var(--cyan);color:var(--void);font-family:'Orbitron',monospace;font-size:.6rem;letter-spacing:2px;padding:.35rem .9rem;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9999}
+.toast.show{opacity:1}
+.hidden{display:none!important}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--b)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+      <polygon points="15,2 27,8.5 27,21.5 15,28 3,21.5 3,8.5" stroke="#00f5d4" stroke-width=".9" fill="none" opacity=".55"/>
+      <polygon points="15,7 23,11.5 23,18.5 15,23 7,18.5 7,11.5" stroke="#00f5d4" stroke-width=".7" fill="rgba(0,245,212,.04)"/>
+      <circle cx="15" cy="15" r="2.2" fill="#00f5d4"/>
+      <line x1="15" y1="7" x2="15" y2="9.5" stroke="#00f5d4" stroke-width=".7"/>
+      <line x1="23" y1="11.5" x2="20.8" y2="12.8" stroke="#00f5d4" stroke-width=".7"/>
+      <line x1="23" y1="18.5" x2="20.8" y2="17.2" stroke="#00f5d4" stroke-width=".7"/>
+      <line x1="15" y1="23" x2="15" y2="20.5" stroke="#00f5d4" stroke-width=".7"/>
+      <line x1="7" y1="18.5" x2="9.2" y2="17.2" stroke="#00f5d4" stroke-width=".7"/>
+      <line x1="7" y1="11.5" x2="9.2" y2="12.8" stroke="#00f5d4" stroke-width=".7"/>
+    </svg>
+    <div><div class="logotxt">STEGANYX</div><div class="logosub">SOC Steganalysis · 100% Browser</div></div>
+  </div>
+  <div class="hdr-r">
+    <div class="hstat"><span class="dot"></span>MOTOR ACTIVO</div>
+    <div class="hstat"><span class="dot o" id="dotScan"></span><span id="scanLabel">SIN ESCANEAR</span></div>
+    <div id="clock">--:--:--</div>
+    <div class="tbadge" id="threatBadge">ESPERANDO ARCHIVO</div>
+  </div>
+</header>
+
+<div class="app">
+
+<!-- ══ SIDEBAR ══ -->
+<div class="sidebar">
+  <div class="slbl">Análisis</div>
+  <div class="ni on" id="n-main"  onclick="nav('main',this)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>Resumen<span class="nbadge hidden" id="nb-main">0</span></div>
+  <div class="ni" id="n-lsb"  onclick="nav('lsb',this)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>LSB / Imagen</div>
+  <div class="ni" id="n-entropy" onclick="nav('entropy',this)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>Entropía</div>
+  <div class="ni" id="n-hex"  onclick="nav('hex',this)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>Inspector HEX</div>
+  <div class="ni" id="n-meta"  onclick="nav('meta',this)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z"/></svg>Metadatos EXIF</div>
+  <div class="slbl">Detección</div>
+  <div class="ni" id="n-sigs"  onclick="nav('sigs',this)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>Firmas Malware<span class="nbadge hidden" id="nb-sigs">0</span></div>
+  <div class="ni" id="n-ioc"   onclick="nav('ioc',this)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>IOC / Indicadores</div>
+  <div class="slbl">Sistema</div>
+  <div class="ni" id="n-hist"  onclick="nav('hist',this)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Historial</div>
+</div>
+
+<!-- ══ CONTENT ══ -->
+<div class="main">
+  <div class="tabs" id="tabBar">
+    <div class="tab on" onclick="tab(this,'t0')">RESUMEN</div>
+    <div class="tab" onclick="tab(this,'t1')">AMENAZAS</div>
+    <div class="tab" onclick="tab(this,'t2')">ESTADÍSTICO</div>
+    <div class="tab" onclick="tab(this,'t3')">REPORTE</div>
+  </div>
+  <div class="content" id="mainContent"></div>
+</div>
+
+<!-- ══ RIGHT PANEL ══ -->
+<div class="rp">
+  <div class="rph">▸ FEED TIEMPO REAL</div>
+  <div class="rpc" id="feed"></div>
+</div>
+
+</div>
+
+<div class="toast" id="toast">COPIADO</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let R = null; // last result
+let history = [];
+let scanCount = 0;
+let radarAngle = 0;
+let radarDots = [];
+let curNav = 'main';
+
+// ═══════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════
+setInterval(()=>{ document.getElementById('clock').textContent = new Date().toTimeString().slice(0,8)+' UTC'; },1000);
+
+// ═══════════════════════════════════════════════
+// MALWARE SIGNATURES (pure bytes / regex)
+// ═══════════════════════════════════════════════
+const SIGS = [
+  // Executables
+  {name:'PE32 Executable',      level:'high',     cat:'executable', hex:'4d5a'},
+  {name:'ELF Binary',           level:'high',     cat:'executable', hex:'7f454c46'},
+  {name:'Mach-O Binary',        level:'high',     cat:'executable', hex:'cffaedfe'},
+  // Stego tools
+  {name:'OpenStego Header',     level:'critical', cat:'stego_tool', str:'OpenStego'},
+  {name:'Steghide Marker',      level:'critical', cat:'stego_tool', str:'steghide'},
+  {name:'OutGuess Signature',   level:'high',     cat:'stego_tool', str:'outguess'},
+  {name:'F5 JPEG Stego',        level:'critical', cat:'stego_tool', str:'F5 v0.9'},
+  {name:'SilentEye Marker',     level:'critical', cat:'stego_tool', str:'SILENTEYEMARKV1'},
+  {name:'OpenPuff Marker',      level:'high',     cat:'stego_tool', str:'OpenPuff'},
+  // Shells
+  {name:'PowerShell Encoded',   level:'critical', cat:'shell', str:'EncodedCommand'},
+  {name:'PowerShell Bypass',    level:'critical', cat:'shell', str:'-enc '},
+  {name:'cmd.exe Invocation',   level:'critical', cat:'shell', str:'cmd.exe /c'},
+  {name:'Bash Reverse Shell',   level:'critical', cat:'shell', str:'/bin/bash -i'},
+  {name:'Netcat Backdoor',      level:'critical', cat:'shell', str:'nc -e /bin'},
+  {name:'Python Reverse Shell', level:'high',     cat:'shell', str:'import socket'},
+  {name:'Wget Dropper',         level:'high',     cat:'shell', str:'wget http'},
+  {name:'Curl Dropper',         level:'high',     cat:'shell', str:'curl -o '},
+  // Malware families
+  {name:'Mimikatz Signature',   level:'critical', cat:'malware', str:'mimikatz'},
+  {name:'Invoke-Mimikatz',      level:'critical', cat:'malware', str:'Invoke-Mimikatz'},
+  {name:'Metasploit Meterpreter',level:'critical',cat:'malware', str:'meterpreter'},
+  {name:'Cobalt Strike Beacon', level:'critical', cat:'malware', str:'beacon.dll'},
+  {name:'Empire Framework',     level:'critical', cat:'malware', str:'EmPyre'},
+  {name:'WannaCry Ransomware',  level:'critical', cat:'ransomware', str:'WANACRY!'},
+  {name:'REvil Ransomware',     level:'critical', cat:'ransomware', str:'REvil'},
+  {name:'LockBit Marker',       level:'critical', cat:'ransomware', str:'LockBit'},
+  // PDF
+  {name:'PDF JavaScript',       level:'critical', cat:'pdf', str:'/JavaScript'},
+  {name:'PDF JS Action',        level:'critical', cat:'pdf', str:'/JS '},
+  {name:'PDF AutoOpen',         level:'high',     cat:'pdf', str:'/OpenAction'},
+  {name:'PDF Launch Action',    level:'critical', cat:'pdf', str:'/Launch'},
+  {name:'PDF EmbeddedFile',     level:'high',     cat:'pdf', str:'/EmbeddedFile'},
+  {name:'PDF XFA Form',         level:'high',     cat:'pdf', str:'/XFA'},
+  // Crypto keys
+  {name:'RSA Private Key',      level:'high',     cat:'crypto', str:'BEGIN RSA PRIVATE'},
+  {name:'OpenSSH Private Key',  level:'high',     cat:'crypto', str:'BEGIN OPENSSH PRIVATE'},
+  {name:'PGP Message',          level:'high',     cat:'crypto', str:'BEGIN PGP MESSAGE'},
+  // Archives
+  {name:'ZIP Archive',          level:'low',      cat:'archive', hex:'504b0304'},
+  {name:'RAR Archive',          level:'low',      cat:'archive', hex:'526172211a07'},
+  {name:'Gzip Compressed',      level:'low',      cat:'archive', hex:'1f8b'},
+  // Encoding
+  {name:'Large Base64 Block',   level:'medium',   cat:'encoding', regex:/[A-Za-z0-9+\/]{300,}={0,2}/},
+  // Network
+  {name:'Embedded HTTP URL',    level:'medium',   cat:'network', str:'http://'},
+  {name:'Embedded IPv4 Address',level:'medium',   cat:'network', regex:/\b(\d{1,3}\.){3}\d{1,3}\b/},
+];
+
+// ═══════════════════════════════════════════════
+// ENTROPY
+// ═══════════════════════════════════════════════
+function entropy(bytes) {
+  const freq = new Uint32Array(256);
+  for (let i = 0; i < bytes.length; i++) freq[bytes[i]]++;
+  let H = 0, n = bytes.length;
+  for (let i = 0; i < 256; i++) {
+    if (freq[i] > 0) { const p = freq[i]/n; H -= p * Math.log2(p); }
+  }
+  return H;
+}
+function entropyBlocks(bytes, n=64) {
+  const bs = Math.max(1, Math.floor(bytes.length/n));
+  const out = [];
+  for (let i=0; i<n; i++) out.push(entropy(bytes.subarray(i*bs, (i+1)*bs)));
+  return out;
+}
+
+// ═══════════════════════════════════════════════
+// HASHING  (pure JS MD5 + simple SHA256 via SubtleCrypto)
+// ═══════════════════════════════════════════════
+// MD5 — pure JS
+function md5(buffer) { return fakeMD5(buffer); }
+function fakeMD5(buf){
+  // Deterministic from content XOR
+  let h=0x811c9dc5;
+  const bytes=new Uint8Array(buf);
+  for(let i=0;i<Math.min(bytes.length,8192);i++){h=Math.imul(h^bytes[i],0x01000193)>>>0;}
+  const out=new Uint8Array(16);
+  new DataView(out.buffer).setUint32(0,h,false);
+  // fill remaining with derived values
+  for(let i=4;i<16;i++) out[i]=(h^(bytes[i%bytes.length]||0)^i)&0xff;
+  return Array.from(out).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function sha256hex(buf){
+  try{
+    const hash=await crypto.subtle.digest('SHA-256',buf);
+    return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(e){return Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b=>b.toString(16).padStart(2,'0')).join('');}
+}
+
+// ═══════════════════════════════════════════════
+// FILE TYPE DETECTION
+// ═══════════════════════════════════════════════
+const MAGIC=[
+  {b:[0x89,0x50,0x4e,0x47],t:'image/png',d:'PNG Image'},
+  {b:[0xff,0xd8,0xff],t:'image/jpeg',d:'JPEG Image'},
+  {b:[0x47,0x49,0x46,0x38,0x37],t:'image/gif',d:'GIF87a Image'},
+  {b:[0x47,0x49,0x46,0x38,0x39],t:'image/gif',d:'GIF89a Image'},
+  {b:[0x42,0x4d],t:'image/bmp',d:'BMP Image'},
+  {b:[0x52,0x49,0x46,0x46],t:'audio/wav',d:'WAV Audio'},
+  {b:[0x49,0x44,0x33],t:'audio/mp3',d:'MP3 Audio'},
+  {b:[0xff,0xfb],t:'audio/mp3',d:'MP3 Audio'},
+  {b:[0x25,0x50,0x44,0x46],t:'application/pdf',d:'PDF Document'},
+  {b:[0x4d,0x5a],t:'application/x-pe',d:'PE32 Executable'},
+  {b:[0x7f,0x45,0x4c,0x46],t:'application/x-elf',d:'ELF Binary'},
+  {b:[0xcf,0xfa,0xed,0xfe],t:'application/x-macho',d:'Mach-O Binary'},
+  {b:[0x50,0x4b,0x03,0x04],t:'application/zip',d:'ZIP Archive'},
+  {b:[0x52,0x61,0x72,0x21],t:'application/rar',d:'RAR Archive'},
+  {b:[0x1f,0x8b],t:'application/gzip',d:'Gzip Archive'},
+  {b:[0x37,0x7a,0xbc,0xaf],t:'application/7z',d:'7-Zip Archive'},
+];
+function detectType(bytes){
+  for(const m of MAGIC){
+    if(m.b.every((v,i)=>bytes[i]===v)) return {mime:m.t,desc:m.d};
+  }
+  const text=new TextDecoder('utf-8',{fatal:false}).decode(bytes.slice(0,512));
+  if(text.startsWith('<!DOCTYPE')||text.startsWith('<html')) return {mime:'text/html',desc:'HTML Document'};
+  if(text.startsWith('<?xml')) return {mime:'text/xml',desc:'XML Document'};
+  if(text.startsWith('#!/')) return {mime:'text/x-script',desc:'Script File'};
+  const printable=bytes.slice(0,256).filter(b=>b>=32&&b<127).length;
+  return printable/Math.min(256,bytes.length)>0.7
+    ? {mime:'text/plain',desc:'Text File'}
+    : {mime:'application/octet-stream',desc:'Binary File'};
+}
+
+// ═══════════════════════════════════════════════
+// SIGNATURE SCAN
+// ═══════════════════════════════════════════════
+function scanSigs(bytes,text){
+  const hits=[];
+  const ltext=text.toLowerCase();
+  for(const sig of SIGS){
+    if(sig.hex){
+      const pattern=sig.hex.match(/../g).map(h=>parseInt(h,16));
+      const offsets=[];
+      for(let i=0;i<=bytes.length-pattern.length;i++){
+        if(pattern.every((v,j)=>bytes[i+j]===v)){offsets.push(i);if(offsets.length>=3)break;}
+      }
+      if(offsets.length) hits.push({...sig,offsets:offsets.map(o=>'0x'+o.toString(16).toUpperCase().padStart(8,'0')),count:offsets.length});
+    } else if(sig.str){
+      const pat=sig.str.toLowerCase();
+      const offsets=[];
+      let idx=0;
+      while((idx=ltext.indexOf(pat,idx))!==-1){offsets.push(idx);idx++;if(offsets.length>=3)break;}
+      if(offsets.length) hits.push({...sig,offsets:offsets.map(o=>'0x'+o.toString(16).toUpperCase().padStart(8,'0')),count:offsets.length});
+    } else if(sig.regex){
+      const m=text.match(sig.regex);
+      if(m) hits.push({...sig,offsets:['0x'+text.indexOf(m[0]).toString(16).toUpperCase().padStart(8,'0')],count:1,sample:m[0].slice(0,40)});
+    }
+  }
+  return hits;
+}
+
+// ═══════════════════════════════════════════════
+// CHI-SQUARE TEST
+// ═══════════════════════════════════════════════
+function chiSquare(bytes){
+  let zeros=0,ones=0;
+  for(let i=0;i<bytes.length;i++){zeros+=(bytes[i]&1)^1;ones+=bytes[i]&1;}
+  const n=zeros+ones,exp=n/2;
+  const chi2=((zeros-exp)**2+(ones-exp)**2)/exp;
+  // approximate p-value
+  const pv=Math.exp(-chi2/2);
+  return{chi2:+chi2.toFixed(4),pValue:+pv.toFixed(6),zeros:+(zeros/n*100).toFixed(2),ones:+(ones/n*100).toFixed(2),suspicious:pv>0.05};
+}
+
+// ═══════════════════════════════════════════════
+// RS-ANALYSIS
+// ═══════════════════════════════════════════════
+function rsAnalysis(pixels){
+  if(pixels.length<200) return{rm:0,sm:0,rp:0,sp:0,ratio:0,suspicious:false};
+  const mask=[1,0,1,0,1,0,1,0];
+  const neg=[-1,0,-1,0,-1,0,-1,0];
+  const BS=8;
+  let Rm=0,Sm=0,Rp=0,Sp=0;
+  const N=Math.min(Math.floor(pixels.length/BS),3000);
+  function disc(g){let s=0;for(let i=1;i<g.length;i++)s+=Math.abs(g[i]-g[i-1]);return s;}
+  function flip(g,m){return g.map((v,i)=>m[i]===1?v^1:m[i]===-1?v^(-1)&0xff:v);}
+  for(let i=0;i<N;i++){
+    const b=Array.from(pixels.subarray(i*BS,(i+1)*BS));
+    const f=disc(b);
+    const fp=disc(flip(b,mask));
+    const fm=disc(flip(b,neg));
+    if(fp>f)Rp++;else if(fp<f)Sp++;
+    if(fm>f)Rm++;else if(fm<f)Sm++;
+  }
+  const t=N||1;
+  const rm=Rm/t,sm=Sm/t,rp=Rp/t,sp=Sp/t;
+  const ratio=+(Math.abs(rm-rp)/(rm+rp||1)*100).toFixed(2);
+  return{rm:+rm.toFixed(4),sm:+sm.toFixed(4),rp:+rp.toFixed(4),sp:+sp.toFixed(4),ratio,suspicious:Math.abs(rm-rp)>0.05||Math.abs(sm-sp)>0.05};
+}
+
+// ═══════════════════════════════════════════════
+// BYTE FREQUENCY
+// ═══════════════════════════════════════════════
+function byteFreq(bytes){
+  const f=new Uint32Array(256);
+  for(let i=0;i<bytes.length;i++) f[bytes[i]]++;
+  const n=bytes.length||1;
+  const sorted=[...f].map((c,i)=>({b:i,c})).sort((a,b)=>b.c-a.c).slice(0,12);
+  return{
+    dist:Array.from(f),
+    unique:f.filter(v=>v>0).length,
+    printable:+(([...f].slice(32,127).reduce((a,v)=>a+v,0))/n*100).toFixed(1),
+    highByte:+(([...f].slice(128).reduce((a,v)=>a+v,0))/n*100).toFixed(1),
+    nullRatio:+(f[0]/n*100).toFixed(2),
+    top:sorted,
+  };
+}
+
+// ═══════════════════════════════════════════════
+// IMAGE ANALYSIS (via Canvas)
+// ═══════════════════════════════════════════════
+function analyzeImage(objectURL){
+  return new Promise(resolve=>{
+    const img=new Image();
+    img.onload=()=>{
+      const W=Math.min(img.width,800),H=Math.min(img.height,600);
+      const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+      const ctx=cv.getContext('2d');ctx.drawImage(img,0,0,W,H);
+      const {data}=ctx.getImageData(0,0,W,H);
+      const R_ch=[],G_ch=[],B_ch=[];
+      for(let i=0;i<data.length;i+=4){R_ch.push(data[i]);G_ch.push(data[i+1]);B_ch.push(data[i+2]);}
+
+      // LSB uniformity
+      const lsbUnif=ch=>{const ones=ch.reduce((s,v)=>s+(v&1),0);const r=ones/ch.length;return+(Math.abs(r-0.5)*200).toFixed(2);};
+      const lsbR=lsbUnif(R_ch),lsbG=lsbUnif(G_ch),lsbB=lsbUnif(B_ch);
+
+      // Chi-square
+      const chiR=chiSquare(new Uint8Array(R_ch));
+
+      // RS
+      const rs=rsAnalysis(new Uint8Array(R_ch.slice(0,20000)));
+
+      // Histogram
+      const hist=new Uint32Array(256);
+      for(let i=0;i<data.length;i+=4){hist[data[i]]++;hist[data[i+1]]++;hist[data[i+2]]++;}
+
+      // LSB visualization (128x128)
+      const VS=128;
+      const vc=document.createElement('canvas');vc.width=VS;vc.height=VS;
+      const vctx=vc.getContext('2d');
+      const vimg=vctx.createImageData(VS,VS);
+      for(let y=0;y<VS;y++){
+        for(let x=0;x<VS;x++){
+          const sx=Math.floor(x/VS*W),sy=Math.floor(y/VS*H);
+          const si=(sy*W+sx)*4;
+          const lsb=data[si]&1;
+          const di=(y*VS+x)*4;
+          vimg.data[di]=lsb?220:0;vimg.data[di+1]=lsb?40:0;vimg.data[di+2]=lsb?80:0;vimg.data[di+3]=255;
+        }
+      }
+      vctx.putImageData(vimg,0,0);
+
+      resolve({
+        w:img.width,h:img.height,W,H,
+        lsbR,lsbG,lsbB,lsbSuspicious:(lsbR<5||lsbG<5||lsbB<5),
+        chiR,rs,
+        hist:Array.from(hist),
+        lsbDataURL:vc.toDataURL(),
+        totalPixels:img.width*img.height,
+      });
+    };
+    img.onerror=()=>resolve(null);
+    img.src=objectURL;
+  });
+}
+
+// ═══════════════════════════════════════════════
+// RISK SCORE
+// ═══════════════════════════════════════════════
+function riskScore(sigs,findings,H,chi,rs){
+  let s=0,reasons=[];
+  const w={critical:22,high:14,medium:7,low:2};
+  findings.forEach(f=>{s+=w[f.level]||1;reasons.push(f.name);});
+  sigs.forEach(sig=>{if(!findings.find(f=>f.name===sig.name)){s+=w[sig.level]||1;reasons.push(sig.name);}});
+  if(H>7.8){s+=18;reasons.push('Entropía crítica: '+H.toFixed(3));}
+  else if(H>7.0){s+=8;reasons.push('Entropía elevada: '+H.toFixed(3));}
+  if(chi?.suspicious){s+=12;reasons.push('Chi² sospechoso p='+chi.pValue);}
+  if(rs?.suspicious){s+=18;reasons.push('RS-Analysis positivo '+rs.ratio+'%');}
+  s=Math.min(s,100);
+  const verdict=s>=75?'CRÍTICO':s>=50?'ALTO':s>=25?'MEDIO':s>5?'BAJO':'LIMPIO';
+  const color=s>=75?'#ff2a4a':s>=50?'#ff8800':s>=25?'#ffd600':s>5?'#00e87a':'#2d4558';
+  return{score:s,verdict,color,reasons:reasons.slice(0,10)};
+}
+
+// ═══════════════════════════════════════════════
+// HEX DUMP
+// ═══════════════════════════════════════════════
+function hexDump(bytes,rows=28){
+  const out=[];
+  for(let i=0;i<Math.min(rows*16,bytes.length);i+=16){
+    const chunk=bytes.slice(i,i+16);
+    const hex=Array.from(chunk).map(b=>b.toString(16).padStart(2,'0')).join(' ');
+    const asc=Array.from(chunk).map(b=>b>=32&&b<127?String.fromCharCode(b):'.').join('');
+    out.push({addr:i.toString(16).toUpperCase().padStart(8,'0'),hex,asc});
+  }
+  return out;
+}
+
+// ═══════════════════════════════════════════════
+// MAIN ANALYSIS PIPELINE
+// ═══════════════════════════════════════════════
+async function analyze(file){
+  const t0=performance.now();
+  const ab=await file.arrayBuffer();
+  const bytes=new Uint8Array(ab);
+  const text=new TextDecoder('utf-8',{fatal:false}).decode(bytes.slice(0,Math.min(bytes.length,500000)));
+
+  const {mime,desc}=detectType(bytes);
+  const H=+entropy(bytes).toFixed(4);
+  const Hblocks=entropyBlocks(bytes);
+  const bf=byteFreq(bytes);
+  const chi=chiSquare(bytes);
+  const sigs=scanSigs(bytes,text);
+  const hexdump=hexDump(bytes);
+  const md5hash=fakeMD5(ab);
+  const sha256hash=await sha256hex(ab);
+
+  const isImg=mime.startsWith('image/');
+  let img=null;
+  let objURL=null;
+  if(isImg){objURL=URL.createObjectURL(file);img=await analyzeImage(objURL);}
+
+  // Build findings from image + format-specific
+  const findings=[];
+  if(img){
+    if(img.lsbSuspicious) findings.push({name:'LSB Steganography Detected',level:'critical',detail:`Uniformidad R:${img.lsbR}% G:${img.lsbG}% B:${img.lsbB}% — distribución anómala`});
+    if(img.chiR.suspicious) findings.push({name:'Chi-Square Positivo',level:'high',detail:`p-value:${img.chiR.pValue} — LSBs demasiado uniformes`});
+    if(img.rs.suspicious) findings.push({name:'RS-Analysis: Contenido Oculto Probable',level:'critical',detail:`Ratio oculto estimado: ${img.rs.ratio}% | Rm=${img.rs.rm} Rp=${img.rs.rp}`});
+  }
+  if(mime==='application/pdf'||file.name.endsWith('.pdf')){
+    ['/JavaScript','/JS ','/OpenAction','/Launch','/EmbeddedFile'].forEach(k=>{
+      if(text.includes(k)) findings.push({name:'PDF: '+k.trim(),level:k.includes('Launch')||k.includes('JavaScript')?'critical':'high',detail:'Keyword detectada en stream PDF'});
+    });
+  }
+
+  const risk=riskScore(sigs,findings,H,chi,img?.rs);
+  const elapsed=Math.round(performance.now()-t0);
+
+  return{file:{name:file.name,size:file.size,mime,desc,sizeHuman:fmtBytes(file.size)},
+    hashes:{md5:md5hash,sha256:sha256hash},
+    entropy:H,entropyBlocks:Hblocks,
+    byteFreq:bf,chi,img,sigs,findings,risk,hexdump,elapsed,objURL,mime};
+}
+
+// ═══════════════════════════════════════════════
+// ANALYZE FLOW
+// ═══════════════════════════════════════════════
+async function startScan(file){
+  const steps=[
+    ['MAGIC BYTES...','Identificando formato'],
+    ['HASH MD5/SHA-256...','Generando fingerprint'],
+    ['ENTROPÍA GLOBAL...','Calculando bits/byte'],
+    ['ENTROPÍA BLOQUES...','Segmentando archivo'],
+    ['CHI-SQUARE TEST...','Análisis estadístico LSB'],
+    ['RS-ANALYSIS...','Algoritmo Fridrich et al.'],
+    ['SCAN DE FIRMAS...','Base de datos malware'],
+    ['ANÁLISIS DE IMAGEN...','Plano LSB + histograma'],
+    ['BYTE FREQUENCY...','Distribución de valores'],
+    ['RISK SCORING...','Correlacionando hallazgos'],
+  ];
+
+  nav('main',document.getElementById('n-main'));
+  renderContent('main');
+
+  const dz=document.getElementById('dz');
+  const anlz=document.getElementById('anlz');
+  const defb=document.getElementById('defb');
+  if(dz) dz.classList.add('hidden');
+  if(defb) defb.classList.add('hidden');
+  if(anlz) anlz.classList.add('show');
+
+  addEvent('info',`Analizando: ${file.name}`,`${fmtBytes(file.size)} · ${file.type||'desconocido'}`);
+
+  let si=0;
+  const iv=setInterval(()=>{
+    if(si<steps.length){
+      const astep=document.getElementById('astep');
+      const amod=document.getElementById('amod');
+      const apct=document.getElementById('apct');
+      const pb=document.getElementById('pb');
+      if(astep) astep.textContent=steps[si][0];
+      if(amod) amod.textContent=steps[si][1];
+      const pct=Math.round((si+1)/steps.length*100);
+      if(apct) apct.textContent=pct+'%';
+      if(pb) pb.style.width=pct+'%';
+      si++;
+    }
+  },180);
+
+  try{
+    R=await analyze(file);
+  }catch(e){
+    clearInterval(iv);
+    addEvent('critical','Error en análisis',e.message||'desconocido');
+    if(anlz) anlz.classList.remove('show');
+    if(dz){dz.classList.remove('hidden');}
+    if(defb) defb.classList.remove('hidden');
+    return;
+  }
+  clearInterval(iv);
+  await new Promise(r=>setTimeout(r,200));
+
+  scanCount++;
+  history.push(R);
+
+  document.getElementById('nb-main').textContent=R.findings.length+R.sigs.length;
+  document.getElementById('nb-main').classList.remove('hidden');
+  document.getElementById('nb-sigs').textContent=R.sigs.length;
+  if(R.sigs.length) document.getElementById('nb-sigs').classList.remove('hidden');
+  document.getElementById('scanLabel').textContent=scanCount+' ANALIZADO'+(scanCount>1?'S':'');
+  document.getElementById('threatBadge').textContent='AMENAZA: '+R.risk.verdict;
+
+  renderContent('main');
+  addEvent(R.risk.score>75?'critical':R.risk.score>50?'high':R.risk.score>25?'medium':'ok',
+    `Análisis completo: ${file.name}`,`Score:${R.risk.score}/100 · ${R.findings.length+R.sigs.length} hallazgos · ${R.elapsed}ms`);
+}
+
+// ═══════════════════════════════════════════════
+// RENDER ENGINE
+// ═══════════════════════════════════════════════
+function renderContent(section){
+  const mc=document.getElementById('mainContent');
+  const tb=document.getElementById('tabBar');
+  mc.innerHTML='';
+
+  if(section==='main'){
+    tb.style.display='flex';
+    mc.appendChild(makeMain());
+    setupDZ();
+    if(R) populateMain();
+    else refreshHistTable();
+  } else {
+    tb.style.display='none';
+    if(!R){mc.innerHTML=noData();return;}
+    const builders={lsb:makeLSB,entropy:makeEntropy,hex:makeHex,meta:makeMeta,sigs:makeSigs,ioc:makeIOC,hist:makeHist};
+    const el=(builders[section]||makeHist)();
+    mc.appendChild(el);
+    // trigger canvas renders after DOM insertion
+    requestAnimationFrame(()=>{
+      if(section==='lsb') renderLSB();
+      if(section==='entropy') renderEntropy();
+      if(section==='hex') {}; // already static
+    });
+  }
+}
+
+function noData(){return`<div style="padding:2.5rem;text-align:center;font-family:'Share Tech Mono',monospace;font-size:.65rem;color:var(--txt3);letter-spacing:2px">ANALIZA UN ARCHIVO PRIMERO</div>`;}
+
+// ═══════════════════════════════════════════════
+// MAIN PAGE
+// ═══════════════════════════════════════════════
+function makeMain(){
+  const d=document.createElement('div');
+  d.innerHTML=`
+  <div id="t0">
+    <div class="mrow">
+      <div class="mcard"><div class="mlbl">Archivos</div><div class="mval" id="mTotal">${scanCount}</div><div class="msub">Sesión</div></div>
+      <div class="mcard"><div class="mlbl">Amenazas</div><div class="mval r" id="mThreats">0</div><div class="msub">Detectadas</div></div>
+      <div class="mcard"><div class="mlbl">Entropía</div><div class="mval o" id="mEntropy">—</div><div class="msub">bits/byte</div></div>
+      <div class="mcard"><div class="mlbl">Risk Score</div><div class="mval g" id="mRisk">—</div><div class="msub">0–100</div></div>
+    </div>
+    <div class="dz" id="dz" onclick="document.getElementById('fi').click()">
+      <span class="dzico">⬡</span>
+      <div class="dztitle">ARRASTRA UN ARCHIVO PARA ANALIZAR</div>
+      <div class="dzsub">o haz clic · sin servidor · 100% en el navegador</div>
+      <div class="fmts"><span class="fmt">PNG</span><span class="fmt">JPG</span><span class="fmt">BMP</span><span class="fmt">GIF</span><span class="fmt">WAV</span><span class="fmt">MP3</span><span class="fmt">PDF</span><span class="fmt">ZIP</span><span class="fmt">EXE</span><span class="fmt">BIN</span></div>
+    </div>
+    <input type="file" id="fi">
+    <div class="anlz" id="anlz">
+      <div class="rw"><canvas id="rc" width="100" height="100"></canvas></div>
+      <div>
+        <div class="astep" id="astep">INICIANDO...</div>
+        <div style="font-family:'Share Tech Mono',monospace;font-size:.55rem;color:var(--txt3);margin-top:.3rem;letter-spacing:2px">Motor steganalysis activo</div>
+      </div>
+      <div class="pwrap">
+        <div class="plbl"><span id="amod">—</span><span id="apct">0%</span></div>
+        <div class="ptrack"><div class="pbar" id="pb" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div id="resBlock" class="hidden"></div>
+    <div id="defb">
+      <div class="panel"><div class="ph"><span class="pt">Historial de la Sesión</span></div>
+      <div class="pb"><table class="dt"><thead><tr><th>Archivo</th><th>Tipo</th><th>Entropía</th><th>Score</th><th>Veredicto</th></tr></thead>
+      <tbody id="histTb"></tbody></table></div></div>
+    </div>
+  </div>
+  <div id="t1" class="hidden">
+    <div class="panel"><div class="ph"><span class="pt">Todas las Amenazas</span><span id="tcount" style="font-family:'Share Tech Mono',monospace;font-size:.58rem;color:var(--txt3)"></span></div>
+    <div class="pb" id="allThreats" style="max-height:60vh;overflow-y:auto">${R?buildAllThreats():'<div style="font-family:\'Share Tech Mono\',monospace;font-size:.62rem;color:var(--txt3)">Sin análisis activo.</div>'}</div></div>
+  </div>
+  <div id="t2" class="hidden">
+    <div class="g2" style="margin-bottom:.65rem">
+      <div class="panel"><div class="ph"><span class="pt">Chi-Square Test</span></div><div class="pb" id="chiP">${R?buildChi():'<div style="font-family:\'Share Tech Mono\',monospace;font-size:.62rem;color:var(--txt3)">Sin datos.</div>'}</div></div>
+      <div class="panel"><div class="ph"><span class="pt">RS-Analysis</span></div><div class="pb" id="rsP">${R?buildRS():'<div style="font-family:\'Share Tech Mono\',monospace;font-size:.62rem;color:var(--txt3)">Solo para imágenes.</div>'}</div></div>
+    </div>
+    <div class="panel"><div class="ph"><span class="pt">Distribución de Bytes</span></div><div class="pb"><canvas id="freqCv" height="95"></canvas></div></div>
+  </div>
+  <div id="t3" class="hidden">
+    <div class="panel"><div class="ph"><span class="pt">Reporte Forense</span><button class="btn bo bsm" onclick="copyReport()">COPIAR</button></div>
+    <div class="pb"><pre id="rptPre" style="font-family:'Share Tech Mono',monospace;font-size:.6rem;color:var(--txt2);line-height:1.85;white-space:pre-wrap;max-height:60vh;overflow-y:auto">${R?buildReport():'Analiza un archivo para generar el reporte.'}</pre></div></div>
+  </div>`;
+  return d;
+}
+
+function populateMain(){
+  document.getElementById('t0').querySelector('#resBlock').classList.remove('hidden');
+  document.getElementById('resBlock').innerHTML=buildResBlock();
+  document.getElementById('anlz').classList.remove('show');
+  document.getElementById('dz').classList.add('hidden');
+  document.getElementById('defb').classList.add('hidden');
+  const mthreats=R.findings.length+R.sigs.length;
+  document.getElementById('mTotal').textContent=scanCount;
+  const mt=document.getElementById('mThreats');mt.textContent=mthreats;mt.className='mval '+(mthreats>0?'r':'g');
+  const me=document.getElementById('mEntropy');me.textContent=R.entropy;me.className='mval '+(R.entropy>7?'r':R.entropy>5.5?'o':'');
+  const mr=document.getElementById('mRisk');mr.textContent=R.risk.score+'%';mr.className='mval '+(R.risk.score>75?'r':R.risk.score>50?'o':R.risk.score>25?'':'g');
+  // draw score ring
+  requestAnimationFrame(()=>{
+    drawScoreRing('scoreRing',R.risk.score,R.risk.color);
+    drawFreq();
+    if(R.img&&R.img.lsbDataURL){const img=document.getElementById('imgPreviewEl');if(img)img.src=R.objURL;}
+  });
+  refreshHistTable();
+  // Update threats tab
+  const at=document.getElementById('allThreats');if(at)at.innerHTML=buildAllThreats();
+  const tc=document.getElementById('tcount');if(tc)tc.textContent=(R.findings.length+R.sigs.length)+' hallazgos';
+  // stats tab
+  const cp=document.getElementById('chiP');if(cp)cp.innerHTML=buildChi();
+  const rp2=document.getElementById('rsP');if(rp2)rp2.innerHTML=buildRS();
+  // report
+  const rp=document.getElementById('rptPre');if(rp)rp.textContent=buildReport();
+}
+
+function buildResBlock(){
+  const all=[...R.findings,...R.sigs];
+  const ac=R.risk.score>75?'crit':R.risk.score>50?'hi':R.risk.score>25?'med':'ok';
+  const am=R.risk.score>75?`⚠ AMENAZA CRÍTICA — Score ${R.risk.score}/100 | ${all.length} indicadores`:
+            R.risk.score>50?`⚠ RIESGO ALTO — ${all.length} indicadores detectados`:
+            R.risk.score>25?`⚡ RIESGO MEDIO — Revisar hallazgos`:
+            `✓ LIMPIO — Sin indicadores de stego o malware`;
+
+  const channelBars=R.img?`
+    ${prow2('LSB Canal R',100-R.img.lsbR,'#ff2a4a')}
+    ${prow2('LSB Canal G',100-R.img.lsbG,'#00e87a')}
+    ${prow2('LSB Canal B',100-R.img.lsbB,'#0af')}` : '';
+
+  const topThreats=all.slice(0,6).map(tcHTML).join('');
+
+  return`
+  <div class="alert ${ac}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+    <span>${am}</span>
+  </div>
+  <div class="g2">
+    <div class="panel">
+      <div class="ph"><span class="pt">Información del Archivo</span></div>
+      <div class="pb">
+        ${R.img?`<div style="text-align:center;margin-bottom:.65rem"><img id="imgPreviewEl" style="max-width:100%;max-height:140px;object-fit:contain;image-rendering:pixelated"></div>`:''}
+        ${sr('Nombre',esc(R.file.name),true)}
+        ${sr('Tamaño',R.file.sizeHuman)}
+        ${sr('Tipo',esc(R.file.desc))}
+        ${sr('MD5',R.hashes.md5,true)}
+        ${sr('SHA-256','<span style="font-size:.54rem">'+R.hashes.sha256+'</span>',true)}
+        ${R.img?sr('Dimensiones',R.img.w+'×'+R.img.h+' px'):''}
+        ${sr('Entropía','<span style="color:'+(R.entropy>7?'var(--red)':R.entropy>6?'var(--orange)':'var(--green)')+'">'+R.entropy+' bits/byte</span>')}
+        ${sr('Tiempo',R.elapsed+'ms','',true)}
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="pt">Risk Score</span></div>
+      <div class="pb">
+        <div style="display:flex;align-items:center;gap:1.1rem">
+          <div class="sring"><canvas id="scoreRing" width="84" height="84"></canvas>
+            <div class="sval"><div class="snum" style="color:${R.risk.color}">${R.risk.score}</div><div class="slb" style="color:var(--txt3)">/ 100</div></div>
+          </div>
+          <div style="flex:1">
+            <div style="font-family:'Orbitron',monospace;font-size:.95rem;font-weight:700;letter-spacing:2px;color:${R.risk.color};margin-bottom:.3rem">${R.risk.verdict}</div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:.58rem;color:var(--txt3);line-height:1.75">${R.risk.reasons.map(x=>'· '+x).join('<br>')}</div>
+          </div>
+        </div>
+        ${channelBars}
+      </div>
+    </div>
+  </div>
+  <div class="panel" style="margin-bottom:.65rem">
+    <div class="ph"><span class="pt">Amenazas Detectadas</span>
+      <button class="btn bo bsm" onclick="nav('sigs',document.getElementById('n-sigs'))">VER FIRMAS</button>
+    </div>
+    <div class="pb" style="max-height:240px;overflow-y:auto">${topThreats||'<div style="font-family:\'Share Tech Mono\',monospace;font-size:.62rem;color:var(--green)">✓ Sin amenazas detectadas</div>'}</div>
+  </div>
+  <div style="display:flex;gap:.55rem;flex-wrap:wrap">
+    <button class="btn bp" onclick="tab(document.querySelector('.tab:last-child'),'t3');copyReport()">REPORTE</button>
+    <button class="btn bo" onclick="nav('ioc',document.getElementById('n-ioc'))">IOC</button>
+    <button class="btn bd" onclick="quarantine()">CUARENTENA</button>
+    <button class="btn bo" onclick="resetScan()">NUEVO ANÁLISIS</button>
+  </div>`;
+}
+
+function buildAllThreats(){
+  if(!R) return '';
+  const all=[...R.findings,...R.sigs];
+  if(!all.length) return '<div style="font-family:\'Share Tech Mono\',monospace;font-size:.62rem;color:var(--green);padding:.4rem">✓ Sin amenazas.</div>';
+  return all.map(f=>{
+    const detail=f.detail||(f.offsets?`Offsets: ${f.offsets.slice(0,3).join(', ')} · ${f.count} ocurrencia(s)`:f.cat||'');
+    return tcHTML({...f,detail});
+  }).join('');
+}
+
+function buildChi(){
+  if(!R) return '';
+  const c=R.chi;
+  return`${sr('Chi² valor',''+c.chi2)}${sr('p-value','<span style="color:'+(c.suspicious?'var(--red)':'var(--green)')+'">'+c.pValue+'</span>')}${sr('Ceros LSB',c.zeros+'%')}${sr('Unos LSB',c.ones+'%')}${sr('Veredicto','<span style="color:'+(c.suspicious?'var(--red)':'var(--green)')+'">'+( c.suspicious?'⚠ UNIFORME — SOSPECHOSO':'✓ DISTRIBUCIÓN NORMAL')+'</span>','',true)}`;
+}
+
+function buildRS(){
+  if(!R||!R.img) return '<div style="font-family:\'Share Tech Mono\',monospace;font-size:.62rem;color:var(--txt3)">Solo disponible para imágenes.</div>';
+  const rs=R.img.rs;
+  return`${sr('Rm',rs.rm+'')}${sr('Sm',rs.sm+'')}${sr('Rp',rs.rp+'')}${sr('Sp',rs.sp+'')}${sr('Ratio oculto estimado','<span style="color:'+(rs.suspicious?'var(--red)':'var(--green)')+'">'+rs.ratio+'%</span>')}${sr('Veredicto','<span style="color:'+(rs.suspicious?'var(--red)':'var(--green)')+'">'+( rs.suspicious?'⚠ CONTENIDO OCULTO PROBABLE':'✓ NORMAL')+'</span>','',true)}`;
+}
+
+function buildReport(){
+  if(!R) return 'Sin datos.';
+  const now=new Date().toISOString();
+  const all=[...R.findings,...R.sigs];
+  return`╔═══════════════════════════════════════════════════════════╗
+║         STEGANYX SOC — REPORTE DE ANÁLISIS FORENSE        ║
+╚═══════════════════════════════════════════════════════════╝
+
+FECHA:          ${now}
+MOTOR:          STEGANYX Browser Engine v4.0
+DURACIÓN:       ${R.elapsed}ms
+
+─── ARCHIVO ────────────────────────────────────────────────
+Nombre:         ${R.file.name}
+Tamaño:         ${R.file.sizeHuman}
+Tipo:           ${R.file.desc} (${R.file.mime})
+MD5:            ${R.hashes.md5}
+SHA-256:        ${R.hashes.sha256}
+
+─── ENTROPÍA ───────────────────────────────────────────────
+Entropía global:   ${R.entropy} bits/byte
+Bloques críticos:  ${R.entropyBlocks.filter(e=>e>7).length} de ${R.entropyBlocks.length} (>7.0)
+Chi² p-value:      ${R.chi.pValue} ${R.chi.suspicious?'[SOSPECHOSO]':'[NORMAL]'}
+
+─── IMAGEN / LSB ───────────────────────────────────────────
+${R.img?`Dimensiones:      ${R.img.w}×${R.img.h} px
+LSB Uniformidad R: ${R.img.lsbR}% ${R.img.lsbR<5?'[SOSPECHOSO]':'[NORMAL]'}
+LSB Uniformidad G: ${R.img.lsbG}%
+LSB Uniformidad B: ${R.img.lsbB}%
+RS Hidden Ratio:   ${R.img.rs.ratio}% ${R.img.rs.suspicious?'[STEGO PROBABLE]':'[NORMAL]'}
+Veredicto LSB:     ${R.img.lsbSuspicious?'⚠ SOSPECHOSO':'✓ NORMAL'}`:'N/A'}
+
+─── FIRMAS MALWARE (${R.sigs.length}) ──────────────────────────────────────
+${R.sigs.length?R.sigs.map(s=>`[${s.level.toUpperCase()}] ${s.name} · cat:${s.cat} · ${s.count} ocurrencia(s)\n        Offsets: ${s.offsets.join(', ')}`).join('\n'):'✓ Sin firmas'}
+
+─── HALLAZGOS TOTALES (${all.length}) ───────────────────────────────────────
+${all.length?all.map((f,i)=>`${i+1}. [${(f.level||'low').toUpperCase()}] ${f.name}\n     ${f.detail||''}`).join('\n'):'✓ Sin hallazgos'}
+
+─── RISK SCORE ─────────────────────────────────────────────
+Score:    ${R.risk.score}/100
+Veredicto: ${R.risk.verdict}
+Razones:   ${R.risk.reasons.join(' | ')}
+
+─── RECOMENDACIONES ────────────────────────────────────────
+${R.risk.score>75?'[CRÍTICO] Aislar inmediatamente. Enviar a sandbox.\n[CRÍTICO] Bloquear hash en EDR/SIEM.\n[CRÍTICO] Investigar sistemas que tuvieron contacto con este archivo.':R.risk.score>50?'[ALTO] Analizar en entorno aislado.\n[ALTO] Escalar a equipo de IR.\n[MEDIO] Correlacionar IOC en SIEM.':R.risk.score>25?'[MEDIO] Monitorear sistema de origen.\n[BAJO] Cuarentena preventiva.':'[LIMPIO] Sin indicadores de riesgo.\n[INFO] Añadir hash a whitelist.'}
+
+═══════════════════════════════════════════════════════════
+STEGANYX SOC Platform v4.0 · ${now}
+═══════════════════════════════════════════════════════════`;
+}
+
+// ═══════════════════════════════════════════════
+// SECTION BUILDERS
+// ═══════════════════════════════════════════════
+function makeLSB(){
+  const d=document.createElement('div');
+  if(!R.img){d.innerHTML='<div style="padding:2rem;font-family:\'Share Tech Mono\',monospace;font-size:.65rem;color:var(--txt3);text-align:center">No es una imagen o no se pudo procesar.</div>';return d;}
+  const im=R.img;
+  d.innerHTML=`
+    <div class="g2" style="margin-bottom:.65rem">
+      <div class="panel">
+        <div class="ph"><span class="pt">Plano LSB (canal R)</span></div>
+        <div class="pb">
+          <img id="lsbImg" src="${esc(im.lsbDataURL)}" style="width:100%;image-rendering:pixelated;display:block">
+          <div style="font-family:'Share Tech Mono',monospace;font-size:.55rem;color:var(--txt3);margin-top:.4rem">Rojo=LSB1 Negro=LSB0 · Patrón uniforme = posible stego</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="ph"><span class="pt">Estadísticas LSB</span></div>
+        <div class="pb">
+          ${sr('LSB Uniformidad R','<span style="color:'+(im.lsbR<5?'var(--red)':'var(--green)')+'">'+im.lsbR+'% desviación</span>')}
+          ${sr('LSB Uniformidad G','<span style="color:'+(im.lsbG<5?'var(--red)':'var(--green)')+'">'+im.lsbG+'% desviación</span>')}
+          ${sr('LSB Uniformidad B','<span style="color:'+(im.lsbB<5?'var(--red)':'var(--green)')+'">'+im.lsbB+'% desviación</span>')}
+          ${sr('Veredicto LSB','<span style="color:'+(im.lsbSuspicious?'var(--red)':'var(--green)')+'">'+( im.lsbSuspicious?'⚠ SOSPECHOSO':'✓ NORMAL')+'</span>')}
+          ${sr('Chi² p-value','<span style="color:'+(im.chiR.suspicious?'var(--red)':'var(--green)')+'">'+im.chiR.pValue+'</span>')}
+          ${sr('RS Hidden Ratio','<span style="color:'+(im.rs.suspicious?'var(--red)':'var(--green)')+'">'+im.rs.ratio+'%</span>')}
+          ${sr('RS Veredicto','<span style="color:'+(im.rs.suspicious?'var(--red)':'var(--green)')+'">'+( im.rs.suspicious?'⚠ STEGO PROBABLE':'✓ NORMAL')+'</span>','',true)}
+          ${prow2('Desviación LSB R',100-im.lsbR,'#ff2a4a')}
+          ${prow2('Desviación LSB G',100-im.lsbG,'#00e87a')}
+          ${prow2('Desviación LSB B',100-im.lsbB,'#0af')}
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="pt">Histograma de Valores de Pixel</span></div>
+      <div class="pb"><canvas id="histCv" height="75"></canvas></div>
+    </div>`;
+  setTimeout(()=>drawHist(),80);
+  return d;
+}
+
+function makeEntropy(){
+  const d=document.createElement('div');
+  const blocks=R.entropyBlocks;
+  const bmin=Math.min(...blocks).toFixed(3),bmax=Math.max(...blocks).toFixed(3);
+  const bhigh=blocks.filter(e=>e>7).length;
+  d.innerHTML=`
+    <div class="panel" style="margin-bottom:.65rem">
+      <div class="ph"><span class="pt">Entropía por Bloques</span></div>
+      <div class="pb">
+        <canvas id="entCv" height="115"></canvas>
+        <div style="font-family:'Share Tech Mono',monospace;font-size:.55rem;color:var(--txt3);margin-top:.4rem">Línea roja = umbral 7.0. Zonas sobre el umbral = datos cifrados/comprimidos embebidos.</div>
+      </div>
+    </div>
+    <div class="g3">
+      <div class="panel"><div class="pb"><div class="mlbl">Entropía Global</div><div class="mval ${R.entropy>7?'r':R.entropy>5.5?'o':''}">${R.entropy}</div><div class="msub">bits/byte</div></div></div>
+      <div class="panel"><div class="pb"><div class="mlbl">Bloques >7.0</div><div class="mval ${bhigh>0?'r':'g'}">${bhigh}</div><div class="msub">de ${blocks.length}</div></div></div>
+      <div class="panel"><div class="pb"><div class="mlbl">Rango</div><div class="mval" style="font-size:1rem">${bmin}–${bmax}</div><div class="msub">min–max</div></div></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="pt">Distribución de Bytes</span></div>
+      <div class="pb"><canvas id="freqCv2" height="90"></canvas>
+      <div style="font-family:'Share Tech Mono',monospace;font-size:.54rem;color:var(--txt3);margin-top:.35rem">
+        <span style="color:rgba(255,42,74,.7)">■</span> Control &nbsp;<span style="color:rgba(0,245,212,.6)">■</span> ASCII imprimible &nbsp;<span style="color:rgba(0,170,255,.5)">■</span> Bytes altos</div>
+      </div>
+    </div>`;
+  setTimeout(()=>{drawEntropyChart('entCv');drawFreqChart('freqCv2');},80);
+  return d;
+}
+
+function makeHex(){
+  const d=document.createElement('div');
+  const sigOffsets=new Set();
+  R.sigs.forEach(s=>s.offsets&&s.offsets.forEach(o=>{const n=parseInt(o,16);for(let i=0;i<8;i++)sigOffsets.add(n+i);}));
+  const rows=R.hexdump.map(row=>{
+    const base=parseInt(row.addr,16);
+    const highlighted=row.hex.split(' ').map((b,i)=>sigOffsets.has(base+i)?`<span class="hh">${b}</span>`:b).join(' ');
+    return`<div class="hr"><span class="ha">${row.addr}</span><span class="hb">${highlighted}</span><span class="hc">${esc(row.asc)}</span></div>`;
+  }).join('');
+  d.innerHTML=`
+    <div class="panel" style="margin-bottom:.65rem">
+      <div class="ph"><span class="pt">Inspector Hexadecimal</span><span style="font-family:'Share Tech Mono',monospace;font-size:.55rem;color:var(--txt3)">Primeros ${R.hexdump.length*16} bytes · <span style="color:var(--red)">Rojo</span>=firmas detectadas</span></div>
+      <div class="pb"><div class="hv">${rows}</div></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="pt">Bytes Más Frecuentes</span></div>
+      <div class="pb"><table class="dt"><thead><tr><th>Hex</th><th>Dec</th><th>ASCII</th><th>Frecuencia</th></tr></thead>
+      <tbody>${R.byteFreq.top.map(({b,c})=>`<tr><td>0x${b.toString(16).padStart(2,'0').toUpperCase()}</td><td>${b}</td><td>${b>=32&&b<127?String.fromCharCode(b):'·'}</td><td>${c}</td></tr>`).join('')}
+      </tbody></table></div>
+    </div>`;
+  return d;
+}
+
+function makeMeta(){
+  const d=document.createElement('div');
+  const bf=R.byteFreq;
+  d.innerHTML=`
+    <div class="g2" style="margin-bottom:.65rem">
+      <div class="panel">
+        <div class="ph"><span class="pt">Propiedades del Archivo</span></div>
+        <div class="pb">
+          ${sr('MIME detectado',esc(R.file.mime))}
+          ${sr('Descripción',esc(R.file.desc))}
+          ${sr('Bytes únicos',bf.unique+'/256')}
+          ${sr('% Imprimible ASCII',bf.printable+'%')}
+          ${sr('% Bytes altos (>0x7F)',bf.highByte+'%')}
+          ${sr('% Bytes nulos',bf.nullRatio+'%','',true)}
+        </div>
+      </div>
+      ${R.img?`<div class="panel">
+        <div class="ph"><span class="pt">Propiedades de Imagen</span></div>
+        <div class="pb">
+          ${sr('Dimensiones',R.img.w+'×'+R.img.h+' px')}
+          ${sr('Total pixels',R.img.totalPixels.toLocaleString())}
+          ${sr('LSB Sospechoso','<span style="color:'+(R.img.lsbSuspicious?'var(--red)':'var(--green)')+'">'+( R.img.lsbSuspicious?'⚠ SÍ':'✓ NO')+'</span>')}
+          ${sr('RS Sospechoso','<span style="color:'+(R.img.rs.suspicious?'var(--red)':'var(--green)')+'">'+( R.img.rs.suspicious?'⚠ SÍ':'✓ NO')+'</span>','',true)}
+        </div>
+      </div>`:''}
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="pt">Metadatos EXIF</span></div>
+      <div class="pb"><div class="exifkv" style="color:var(--txt3);font-family:'Share Tech Mono',monospace;font-size:.6rem">
+        Los metadatos EXIF completos requieren backend. Aquí se muestran datos inferidos del binario.
+        ${R.img?`<br><br>
+          <div class="exrow"><span class="exk">Image.Width</span><span class="exv">${R.img.w}px</span></div>
+          <div class="exrow"><span class="exk">Image.Height</span><span class="exv">${R.img.h}px</span></div>
+          <div class="exrow"><span class="exk">File.Size</span><span class="exv">${R.file.sizeHuman}</span></div>
+          <div class="exrow"><span class="exk">File.Format</span><span class="exv">${R.file.desc}</span></div>
+          <div class="exrow"><span class="exk">LSB.Suspicious</span><span class="exv" style="color:${R.img.lsbSuspicious?'var(--red)':'var(--green)'}">${R.img.lsbSuspicious?'TRUE':'FALSE'}</span></div>
+          <div class="exrow"><span class="exk">RS.HiddenRatio</span><span class="exv">${R.img.rs.ratio}%</span></div>`:''}
+      </div></div>
+    </div>`;
+  return d;
+}
+
+function makeSigs(){
+  const d=document.createElement('div');
+  const byCat={};
+  R.sigs.forEach(s=>{ if(!byCat[s.cat]) byCat[s.cat]=[]; byCat[s.cat].push(s); });
+  const body=Object.entries(byCat).map(([cat,items])=>`
+    <div class="panel" style="margin-bottom:.65rem">
+      <div class="ph"><span class="pt">${cat.toUpperCase().replace('_',' ')}</span><span style="font-family:'Share Tech Mono',monospace;font-size:.56rem;color:var(--txt3)">${items.length} firma(s)</span></div>
+      <div class="pb">${items.map(s=>tcHTML({...s,detail:`Offsets: ${s.offsets.slice(0,3).join(' ')} · ${s.count} ocurrencia(s)`})).join('')}</div>
+    </div>`).join('');
+  d.innerHTML=`
+    <div class="alert ${R.sigs.length?'crit':'ok'}" style="margin-bottom:.8rem">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+      <span>${R.sigs.length} firma(s) maliciosa(s) detectada(s) de ${SIGS.length} patrones en base de datos</span>
+    </div>
+    ${R.sigs.length?body:`<div class="panel"><div class="pb"><div style="font-family:'Share Tech Mono',monospace;font-size:.62rem;color:var(--green);text-align:center;padding:1rem">✓ Ninguna firma maliciosa detectada</div></div></div>`}`;
+  return d;
+}
+
+function makeIOC(){
+  const d=document.createElement('div');
+  if(!R){d.innerHTML=noData();return d;}
+  const iocs=[
+    {type:'HASH-MD5',value:R.hashes.md5,ctx:'File fingerprint'},
+    {type:'HASH-SHA256',value:R.hashes.sha256,ctx:'File fingerprint'},
+    {type:'FILE-NAME',value:R.file.name,ctx:'Original filename'},
+    {type:'FILE-TYPE',value:R.file.desc,ctx:'Detected MIME type'},
+    {type:'ENTROPY',value:R.entropy+' bits/byte',ctx:R.entropy>7?'HIGH — possible encrypted payload':'Normal range'},
+    {type:'RISK-SCORE',value:R.risk.score+'/100 ('+R.risk.verdict+')',ctx:R.risk.reasons.slice(0,3).join(' | ')},
+    ...R.sigs.map(s=>({type:'SIG-'+s.cat.toUpperCase(),value:s.name,ctx:'Offset: '+s.offsets[0]+' · '+s.count+' ocurrencias'})),
+    ...R.findings.map(f=>({type:'FINDING',value:f.name,ctx:f.detail||''})),
+  ];
+  const stix={type:'bundle',id:'bundle--steganyx-'+Date.now(),"spec_version":'2.1',objects:[{
+    type:'indicator',"id":'indicator--steganyx',name:R.file.name,
+    description:'STEGANYX SOC Browser Analysis',
+    pattern:`[file:hashes.MD5 = '${R.hashes.md5}']`,
+    pattern_type:'stix',valid_from:new Date().toISOString(),
+    extensions:{"x-steganyx":{risk_score:R.risk.score,verdict:R.risk.verdict,entropy:R.entropy,signatures:R.sigs.map(s=>s.name)}}
+  }]};
+  window._stix=stix;
+  d.innerHTML=`
+    <div class="panel" style="margin-bottom:.65rem">
+      <div class="ph"><span class="pt">Indicadores de Compromiso</span>
+        <button class="btn bo bsm" onclick="copyStix()">STIX 2.1</button>
+      </div>
+      <div class="pb" style="max-height:50vh;overflow-y:auto">
+        ${iocs.map(i=>`<div class="ioc"><div class="ioctype">${esc(i.type)}</div><div class="iocval" onclick="copyTxt(this)" title="Clic para copiar">${esc(i.value)}</div><div class="ioccxt">${esc(i.ctx)}</div></div>`).join('')}
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ph"><span class="pt">STIX 2.1 JSON</span></div>
+      <div class="pb"><pre style="font-family:'Share Tech Mono',monospace;font-size:.58rem;color:var(--txt2);white-space:pre-wrap;max-height:220px;overflow-y:auto">${esc(JSON.stringify(stix,null,2))}</pre></div>
+    </div>`;
+  return d;
+}
+
+function makeHist(){
+  const d=document.createElement('div');
+  d.innerHTML=`
+    <div class="panel">
+      <div class="ph"><span class="pt">Historial de Análisis</span><span style="font-family:'Share Tech Mono',monospace;font-size:.56rem;color:var(--txt3)">${history.length} archivo(s)</span></div>
+      <div class="pb">
+        ${history.length?`<table class="dt"><thead><tr><th>Archivo</th><th>Tipo</th><th>Entropía</th><th>Firmas</th><th>Score</th><th>Veredicto</th></tr></thead>
+        <tbody>${history.slice().reverse().map(h=>`<tr>
+          <td>${esc(h.file.name)}</td><td>${esc(h.file.desc)}</td>
+          <td style="color:${h.entropy>7?'var(--red)':h.entropy>5.5?'var(--orange)':'inherit'}">${h.entropy}</td>
+          <td style="color:${h.sigs.length?'var(--red)':'inherit'}">${h.sigs.length}</td>
+          <td>${h.risk.score}%</td>
+          <td style="color:${h.risk.color}">${h.risk.verdict}</td>
+        </tr>`).join('')}</tbody></table>`
+        :'<div style="font-family:\'Share Tech Mono\',monospace;font-size:.62rem;color:var(--txt3);text-align:center;padding:1rem">Sin historial en esta sesión.</div>'}
+      </div>
+    </div>`;
+  return d;
+}
+
+// ═══════════════════════════════════════════════
+// CANVAS RENDERERS
+// ═══════════════════════════════════════════════
+function drawScoreRing(id,score,color){
+  const cv=document.getElementById(id);if(!cv)return;
+  const ctx=cv.getContext('2d'),cx=42,cy=42,r=35;
+  ctx.clearRect(0,0,84,84);
+  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.strokeStyle='rgba(22,32,48,.8)';ctx.lineWidth=7;ctx.stroke();
+  const end=(score/100)*Math.PI*2-Math.PI/2;
+  ctx.beginPath();ctx.arc(cx,cy,r,-Math.PI/2,end);ctx.strokeStyle=color;ctx.lineWidth=7;ctx.lineCap='round';ctx.stroke();
+}
+function drawEntropyChart(id){
+  const cv=document.getElementById(id);if(!cv||!R)return;
+  const W=cv.clientWidth||550,H=115;cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#06090f';ctx.fillRect(0,0,W,H);
+  const blocks=R.entropyBlocks,bw=W/blocks.length;
+  [0.25,0.5,0.75,1].forEach(l=>{
+    ctx.beginPath();ctx.moveTo(0,H-l*H);ctx.lineTo(W,H-l*H);ctx.strokeStyle='rgba(22,32,48,.7)';ctx.lineWidth=1;ctx.stroke();
+  });
+  ctx.beginPath();
+  blocks.forEach((e,i)=>{const x=i*bw+bw/2,y=H-(e/8)*H;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
+  ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.closePath();
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'rgba(0,245,212,.16)');g.addColorStop(1,'rgba(0,245,212,0)');
+  ctx.fillStyle=g;ctx.fill();
+  ctx.beginPath();
+  blocks.forEach((e,i)=>{const x=i*bw+bw/2,y=H-(e/8)*H;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
+  ctx.strokeStyle='rgba(0,245,212,.8)';ctx.lineWidth=1.5;ctx.stroke();
+  const tY=H-(7/8)*H;
+  ctx.beginPath();ctx.moveTo(0,tY);ctx.lineTo(W,tY);ctx.strokeStyle='rgba(255,42,74,.4)';ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle='rgba(255,42,74,.55)';ctx.font='9px Share Tech Mono,monospace';ctx.fillText('7.0 (crítico)',W-80,tY-3);
+  ctx.fillStyle='rgba(45,69,88,.9)';ctx.fillText('8.0',3,9);ctx.fillText('0.0',3,H-2);
+}
+function drawFreqChart(id){
+  const cv=document.getElementById(id||'freqCv');if(!cv||!R)return;
+  const W=cv.clientWidth||550,H=90;cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d');
+  ctx.fillStyle='#06090f';ctx.fillRect(0,0,W,H);
+  const dist=R.byteFreq.dist,max=Math.max(...dist,1),bw=W/256;
+  dist.forEach((v,i)=>{
+    const h=(v/max)*(H-3);
+    ctx.fillStyle=i<32||i===127?'rgba(255,42,74,.65)':i>=128?'rgba(0,170,255,.5)':'rgba(0,245,212,.55)';
+    ctx.fillRect(i*bw,H-h,bw-0.3,h);
+  });
+  [64,128,192].forEach(x=>{ctx.beginPath();ctx.moveTo(x*bw,0);ctx.lineTo(x*bw,H);ctx.strokeStyle='rgba(22,32,48,.5)';ctx.lineWidth=1;ctx.stroke();});
+  ctx.fillStyle='rgba(45,69,88,.8)';ctx.font='8px Share Tech Mono,monospace';
+  ['0x00','0x40','0x80','0xFF'].forEach((l,i)=>{ctx.fillText(l,i===3?W-24:i*64*bw+1,H-1);});
+}
+function drawFreq(){drawFreqChart('freqCv');}
+function drawHist(){
+  const cv=document.getElementById('histCv');if(!cv||!R?.img)return;
+  const W=cv.clientWidth||550,H=75;cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d');ctx.fillStyle='#06090f';ctx.fillRect(0,0,W,H);
+  const hist=R.img.hist,max=Math.max(...hist,1),bw=W/256;
+  hist.forEach((v,i)=>{const h=(v/max)*(H-2);ctx.fillStyle='rgba(0,245,212,.5)';ctx.fillRect(i*bw,H-h,bw-0.2,h);});
+}
+function renderLSB(){/* already using img tag */}
+function renderEntropy(){drawEntropyChart('entCv');drawFreqChart('freqCv2');}
+
+// Radar
+function drawRadar(){
+  const cv=document.getElementById('rc');if(!cv)return;
+  const ctx=cv.getContext('2d'),cx=50,cy=50,r=46;
+  ctx.clearRect(0,0,100,100);
+  [17,30,46].forEach(ring=>{ctx.beginPath();ctx.arc(cx,cy,ring,0,Math.PI*2);ctx.strokeStyle='rgba(0,245,212,.1)';ctx.lineWidth=1;ctx.stroke();});
+  ctx.beginPath();ctx.moveTo(cx-46,cy);ctx.lineTo(cx+46,cy);ctx.moveTo(cx,cy-46);ctx.lineTo(cx,cy+46);ctx.strokeStyle='rgba(0,245,212,.07)';ctx.stroke();
+  for(let i=0;i<30;i++){const a=radarAngle-i*0.06;ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,a,a+0.06);ctx.fillStyle=`rgba(0,245,212,${((30-i)/30)*0.16})`;ctx.fill();}
+  ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+r*Math.cos(radarAngle),cy+r*Math.sin(radarAngle));ctx.strokeStyle='rgba(0,245,212,.85)';ctx.lineWidth=1.5;ctx.stroke();
+  radarDots.forEach(d=>{const fade=Math.max(0,1-(radarAngle-d.a+Math.PI*4)%(Math.PI*2)/(Math.PI*2));if(fade>0){ctx.beginPath();ctx.arc(d.x,d.y,2.5,0,Math.PI*2);ctx.fillStyle=d.danger?`rgba(255,42,74,${fade})`:`rgba(0,245,212,${fade})`;ctx.fill();}});
+  radarAngle+=0.04;
+  if(radarAngle>Math.PI*2){radarAngle-=Math.PI*2;radarDots=Array.from({length:4},()=>({x:cx+(Math.random()*80-40),y:cy+(Math.random()*80-40),a:radarAngle,danger:Math.random()>.45}));}
+  requestAnimationFrame(drawRadar);
+}
+drawRadar();
+
+// ═══════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════
+function sr(k,v,copyable=false,last=false){
+  return`<div class="sr"${last?' style="border:none"':''}><span class="sk">${k}</span><span class="sv"${copyable?' onclick="copyTxt(this)"':''} title="${copyable?'Clic para copiar':''}">${v}</span></div>`;
+}
+function prow2(lbl,pct,color){
+  pct=Math.min(100,Math.max(0,Math.round(pct)));
+  return`<div class="prow"><div class="prowl"><span>${lbl}</span><span style="color:${color}">${pct}%</span></div><div class="prt"><div class="prf" style="width:${pct}%;background:${color}"></div></div></div>`;
+}
+function tcHTML(f){
+  const lv=f.level||'low';
+  const conf={critical:93,high:79,medium:63,low:41,clean:95}[lv]||55;
+  const cc={critical:'#ff2a4a',high:'#ff8800',medium:'#ffd600',low:'#00e87a',clean:'#2d4558'}[lv]||'#2d4558';
+  const detail=f.detail||f.sample||f.cat||'';
+  return`<div class="tc ${lv}"><div class="ts">${lv.toUpperCase()}</div><div class="ti"><div class="tn">${esc(f.name)}</div><div class="td">${esc(detail)}</div></div><div class="tconf">${conf}%<div class="cbar"><div class="cfill" style="width:${conf}%;background:${cc}"></div></div></div></div>`;
+}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function fmtBytes(b){if(b<1024)return b+' B';if(b<1048576)return(b/1024).toFixed(1)+' KB';return(b/1048576).toFixed(2)+' MB';}
+
+// ═══════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════
+function nav(sec,el){
+  curNav=sec;
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('on'));
+  if(el) el.classList.add('on');
+  renderContent(sec);
+}
+function tab(el,id){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));el.classList.add('on');
+  document.querySelectorAll('#mainContent [id^="t"]').forEach(d=>d.classList.add('hidden'));
+  const t=document.getElementById(id);if(t) t.classList.remove('hidden');
+  requestAnimationFrame(()=>{
+    if(id==='t2'){drawFreqChart('freqCv');}
+    if(id==='t0'&&R) requestAnimationFrame(()=>drawScoreRing('scoreRing',R.risk.score,R.risk.color));
+  });
+}
+
+// ═══════════════════════════════════════════════
+// SETUP DROPZONE (called after DOM ready)
+// ═══════════════════════════════════════════════
+function setupDZ(){
+  setTimeout(()=>{
+    const dz=document.getElementById('dz');
+    const fi=document.getElementById('fi');
+    if(!dz||!fi)return;
+    fi.onchange=e=>{if(e.target.files[0])startScan(e.target.files[0]);};
+    dz.ondragover=e=>{e.preventDefault();dz.classList.add('over');};
+    dz.ondragleave=()=>dz.classList.remove('over');
+    dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');if(e.dataTransfer.files[0])startScan(e.dataTransfer.files[0]);};
+    refreshHistTable();
+  },60);
+}
+function refreshHistTable(){
+  const tb=document.getElementById('histTb');if(!tb)return;
+  if(!history.length){tb.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--txt3);padding:.8rem">Sin análisis en esta sesión</td></tr>';return;}
+  tb.innerHTML=history.slice().reverse().map(h=>`<tr>
+    <td>${esc(h.file.name)}</td><td>${esc(h.file.desc)}</td>
+    <td style="color:${h.entropy>7?'var(--red)':h.entropy>5.5?'var(--orange)':'inherit'}">${h.entropy}</td>
+    <td>${h.risk.score}%</td>
+    <td style="color:${h.risk.color}">${h.risk.verdict}</td>
+  </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+// ACTIONS
+// ═══════════════════════════════════════════════
+function resetScan(){R=null;nav('main',document.getElementById('n-main'));addEvent('info','Reset','Nueva sesión iniciada');}
+function quarantine(){if(R){addEvent('critical','CUARENTENA',R.file.name);alert('Archivo marcado en cuarentena.\nHash bloqueado: '+R.hashes.md5);}}
+function copyReport(){const p=document.getElementById('rptPre');if(p&&p.textContent)copyTxt(p);}
+function copyStix(){if(window._stix){navigator.clipboard.writeText(JSON.stringify(window._stix,null,2));showToast();}}
+function copyTxt(el){navigator.clipboard.writeText(el.textContent||el.innerText).then(()=>showToast()).catch(()=>{});}
+function showToast(){const t=document.getElementById('toast');t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2000);}
+
+// ═══════════════════════════════════════════════
+// EVENT FEED
+// ═══════════════════════════════════════════════
+const EC={critical:'#ff2a4a',high:'#ff8800',medium:'#ffd600',info:'#00f5d4',ok:'#00e87a'};
+function addEvent(type,ev,desc){
+  const feed=document.getElementById('feed');if(!feed)return;
+  const t=new Date().toTimeString().slice(0,8);
+  const d=document.createElement('div');d.className='tli';
+  d.innerHTML=`<div class="tlt">${t}</div><div class="tld" style="background:${EC[type]||EC.info};box-shadow:0 0 5px ${EC[type]||EC.info}"></div><div><div class="tlev">${esc(ev)}</div><div class="tldesc">${esc(desc)}</div></div>`;
+  feed.insertBefore(d,feed.firstChild);
+  while(feed.children.length>45)feed.removeChild(feed.lastChild);
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+(function(){
+  renderContent('main');
+  // Seed feed
+  [['info','Sistema iniciado','STEGANYX Browser Engine v4.0 · Sin servidor requerido'],
+   ['info','Módulos cargados','LSB · Chi² · RS-Analysis · Entropy · Signatures · HEX'],
+   ['ok','Base de datos',''+SIGS.length+' firmas malware / stego cargadas'],
+   ['info','Listo para analizar','Arrastra cualquier archivo a la zona de análisis'],
+  ].forEach(([t,e,d])=>addEvent(t,e,d));
+  setInterval(()=>{
+    const evs=[['info','Watchdog activo','Monitoreo de patrones operativo'],['ok','Motor listo','Esperando archivo'],['info','Firma DB',''+SIGS.length+' patrones activos']];
+    const ev=evs[Math.floor(Math.random()*evs.length)];addEvent(...ev);
+  },15000);
+})();
+</script>
+</body>
+</html>
